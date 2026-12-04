@@ -346,7 +346,7 @@ with tab3:
     )
        
     st.subheader("3. Mathematical & Financial References")
-        st.markdown(
+    st.markdown(
         """
         * **Only used ROE, ROA, and ROS formulas to compute the profitabilities in this app.
         """
