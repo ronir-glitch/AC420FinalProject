@@ -13,58 +13,239 @@ import numpy as np
 import yfinance as yf
 import plotly.express as px
 
+st.set_page_config(
+    page_title="Company Profitability Analyzer",
+    layout="wide"
+)
+
 st.title("Analysis on Company Profit by Roni Rodriguez")
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "1. Profitability Comparison",
     "2. App Source Code",
     "3. Code Sources & Attribution",
-    "4. Theory & Help",
-    ])
+    "4. Theory & Help"
+])
+
+# Retrieve financial data
+def get_financial_data(ticker_symbol):
+
+    ticker = yf.Ticker(ticker_symbol)
+
+    income = ticker.income_stmt
+    balance = ticker.balance_sheet
+
+    if income.empty or balance.empty:
+        raise ValueError("Financial statements unavailable.")
+
+    return income, balance
+
+
+# Calculate profitability
+def calculate_profitability(income, balance, metric):
+
+    results = []
+
+    for date in income.columns:
+
+        if date not in balance.columns:
+            continue
+
+        # Financial statement values
+        net_income = income.loc["Net Income", date]
+        revenue = income.loc["Total Revenue", date]
+
+        current_assets = balance.loc["Total Assets", date]
+
+        # Find prior year's balance sheet
+        dates = list(balance.columns)
+        index = dates.index(date)
+
+        if index + 1 >= len(dates):
+            continue
+
+        previous_date = dates[index + 1]
+
+        previous_assets = balance.loc[
+            "Total Assets", previous_date
+        ]
+
+        # Average assets
+        average_assets = (
+            current_assets + previous_assets
+        ) / 2
+
+        # Calculate selected metric
+        if metric == "ROA":
+
+            profitability = (
+                net_income / average_assets
+            ) * 100
+
+        elif metric == "ROE":
+
+            current_equity = balance.loc[
+                "Stockholders Equity", date
+            ]
+
+            previous_equity = balance.loc[
+                "Stockholders Equity", previous_date
+            ]
+
+            average_equity = (
+                current_equity + previous_equity
+            ) / 2
+
+            profitability = (
+                net_income / average_equity
+            ) * 100
+
+        else:
+
+            profitability = (
+                net_income / revenue
+            ) * 100
+
+        results.append({
+            "Year": date.year,
+            "Profitability": profitability
+        })
+
+    return pd.DataFrame(results).sort_values("Year")
 
 
 with tab1:
+
     st.header("Company Profitability Comparison")
+
     col1, col2 = st.columns(2)
 
     with col1:
         company1 = st.text_input(
             "First company ticker", "AAPL"
-        )
+        ).strip().upper()
 
     with col2:
         company2 = st.text_input(
             "Second company ticker", "MSFT"
-        )
+        ).strip().upper()
 
-    # Profitability selection
     metric = st.selectbox(
         "Select profitability metric",
         ["ROA", "ROE", "ROS"]
     )
-    def get_financial_data(ticker_symbol):
 
-        ticker = yf.Ticker(ticker_symbol)
-
-        income = ticker.income_stmt
-        balance = ticker.balance_sheet
-
-        return income, balance
+    metric_names = {
+        "ROA": "Return on Assets",
+        "ROE": "Return on Equity",
+        "ROS": "Return on Sales"
+    }
 
     if st.button("Compare Companies"):
 
-        for symbol in [company1, company2]:
+        try:
 
-            try:
+            all_results = []
+
+            for symbol in [company1, company2]:
+
                 income, balance = get_financial_data(symbol)
 
-                st.subheader(symbol)
+                results = calculate_profitability(
+                    income, balance, metric
+                )
 
-                st.write("Income Statement")
-                st.dataframe(income)
+                results["Company"] = symbol
 
-                st.write("Balance Sheet")
-                st.dataframe(balance)
+                all_results.append(results)
 
-            except Exception as e:
-                st.error(f"Could not retrieve {symbol}: {e}")
+            comparison = pd.concat(
+                all_results,
+                ignore_index=True
+            )
+
+            st.subheader(
+                f"{metric} - {metric_names[metric]}"
+            )
+
+            # Comparison chart
+            fig = px.line(
+                comparison,
+                x="Year",
+                y="Profitability",
+                color="Company",
+                markers=True,
+                title=f"{metric} Comparison Over Time"
+            )
+
+            fig.update_layout(
+                yaxis_title="Profitability (%)",
+                xaxis_title="Fiscal Year"
+            )
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
+
+            # Financial comparison table
+            st.subheader("Historical Profitability")
+
+            pivot = comparison.pivot(
+                index="Year",
+                columns="Company",
+                values="Profitability"
+            )
+
+            st.dataframe(
+                pivot.style.format("{:.2f}%"),
+                use_container_width=True
+            )
+
+        except Exception as e:
+
+            st.error(f"Unable to compare companies: {e}")
+
+
+with tab2:
+
+    st.header("App Source Code")
+
+    st.write(
+        "This application uses Python, Streamlit, "
+        "Yahoo Finance, pandas, and Plotly."
+    )
+
+
+with tab3:
+
+    st.header("Code Sources & Attribution")
+
+    st.markdown("""
+    - Streamlit: https://docs.streamlit.io/
+    - Yahoo Finance: https://finance.yahoo.com/
+    - yfinance: https://github.com/ranaroussi/yfinance
+    - pandas: https://pandas.pydata.org/
+    - Plotly: https://plotly.com/python/
+    """)
+
+
+with tab4:
+
+    st.header("Theory & Help")
+
+    st.subheader("Return on Assets (ROA)")
+    st.write("Net Income / Average Total Assets × 100")
+
+    st.subheader("Return on Equity (ROE)")
+    st.write(
+        "Net Income / Average Stockholders' Equity × 100"
+    )
+
+    st.subheader("Return on Sales (ROS)")
+    st.write("Net Income / Total Revenue × 100")
+
+    st.write(
+        "Enter company stock tickers and select a "
+        "profitability measure to compare performance."
+    )
