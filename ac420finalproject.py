@@ -9,5 +9,13 @@ Original file is located at
 
 import streamlit as st
 import pandas as pd
+import numpy as np
 
 st.title("Analysis on Company Profit by Roni Rodriguez")
+
+tab1, tab2, tab3, tab4 = st.tabs([
+    "1. Profitability Comparison",
+    "2. App Source Code",
+    "3. Code Sources & Attribution",
+    "4. Theory & Help",
+    ])
