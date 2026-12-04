@@ -342,6 +342,7 @@ with tab3:
         - **Pandas:** Financial data organization
         - **NumPy:** Numerical calculations
         - **Plotly:** Interactive profitability charts
+        - ** also used example codes given in class
         """
     )
        
