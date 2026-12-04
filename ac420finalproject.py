@@ -10,6 +10,8 @@ Original file is located at
 import streamlit as st
 import pandas as pd
 import numpy as np
+import yfinance as yf
+import plotly.express as px
 
 st.title("Analysis on Company Profit by Roni Rodriguez")
 
@@ -19,3 +21,50 @@ tab1, tab2, tab3, tab4 = st.tabs([
     "3. Code Sources & Attribution",
     "4. Theory & Help",
     ])
+
+
+with tab1:
+    st.header("Company Profitability Comparison")
+    col1, col2 = st.columns(2)
+
+    with col1:
+        company1 = st.text_input(
+            "First company ticker", "AAPL"
+        )
+
+    with col2:
+        company2 = st.text_input(
+            "Second company ticker", "MSFT"
+        )
+
+# Profitability selection
+metric = st.selectbox(
+    "Select profitability metric",
+    ["ROA", "ROE", "ROS"]
+)
+def get_financial_data(ticker_symbol):
+
+    ticker = yf.Ticker(ticker_symbol)
+
+    income = ticker.income_stmt
+    balance = ticker.balance_sheet
+
+    return income, balance
+
+if st.button("Compare Companies"):
+
+    for symbol in [company1, company2]:
+
+        try:
+            income, balance = get_financial_data(symbol)
+
+            st.subheader(symbol)
+
+            st.write("Income Statement")
+            st.dataframe(income)
+
+            st.write("Balance Sheet")
+            st.dataframe(balance)
+
+        except Exception as e:
+            st.error(f"Could not retrieve {symbol}: {e}")
