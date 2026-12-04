@@ -334,8 +334,8 @@ with tab3:
         * **LLM Code Generation (ChatGPT):** Used to help make simulation code.
         """
     )
-   st.subheader("2. Open-Source Libraries & Documentation")
-   st.markdown(
+    st.subheader("2. Open-Source Libraries & Documentation")
+    st.markdown(
         """
         - **Streamlit:** Application interface
         - **Yahoo Finance / yfinance:** Company financial statements
