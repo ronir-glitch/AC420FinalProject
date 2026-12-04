@@ -37,34 +37,34 @@ with tab1:
             "Second company ticker", "MSFT"
         )
 
-# Profitability selection
-metric = st.selectbox(
-    "Select profitability metric",
-    ["ROA", "ROE", "ROS"]
-)
-def get_financial_data(ticker_symbol):
+    # Profitability selection
+    metric = st.selectbox(
+        "Select profitability metric",
+        ["ROA", "ROE", "ROS"]
+    )
+    def get_financial_data(ticker_symbol):
 
-    ticker = yf.Ticker(ticker_symbol)
+        ticker = yf.Ticker(ticker_symbol)
 
-    income = ticker.income_stmt
-    balance = ticker.balance_sheet
+        income = ticker.income_stmt
+        balance = ticker.balance_sheet
 
-    return income, balance
+        return income, balance
 
-if st.button("Compare Companies"):
+    if st.button("Compare Companies"):
 
-    for symbol in [company1, company2]:
+        for symbol in [company1, company2]:
 
-        try:
-            income, balance = get_financial_data(symbol)
+            try:
+                income, balance = get_financial_data(symbol)
 
-            st.subheader(symbol)
+                st.subheader(symbol)
 
-            st.write("Income Statement")
-            st.dataframe(income)
+                st.write("Income Statement")
+                st.dataframe(income)
 
-            st.write("Balance Sheet")
-            st.dataframe(balance)
+                st.write("Balance Sheet")
+                st.dataframe(balance)
 
-        except Exception as e:
-            st.error(f"Could not retrieve {symbol}: {e}")
+            except Exception as e:
+                st.error(f"Could not retrieve {symbol}: {e}")
