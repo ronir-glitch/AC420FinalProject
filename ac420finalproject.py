@@ -7,18 +7,17 @@ Original file is located at
     https://colab.research.google.com/drive/15GcYysLesbWu6M_-z8oGiR8bSVYov4MS
 """
 
+
 import streamlit as st
 import pandas as pd
 import numpy as np
 import yfinance as yf
 import plotly.express as px
 
-st.set_page_config(
-    page_title="Company Profitability Analyzer",
-    layout="wide"
-)
+st.set_page_config(page_title="Company Profitability Comparison", layout="wide")
 
-st.title("Analysis on Company Profit by Roni Rodriguez")
+st.title("Analysis on Company Profit")
+st.write("Compare the profitability of up to five publicly traded companies.")
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "1. Profitability Comparison",
@@ -27,225 +26,326 @@ tab1, tab2, tab3, tab4 = st.tabs([
     "4. Theory & Help"
 ])
 
-# Retrieve financial data
-def get_financial_data(ticker_symbol):
 
-    ticker = yf.Ticker(ticker_symbol)
+def find_row(statement, possible_names):
+    """Find a financial statement row using alternative labels."""
+    if statement is None or statement.empty:
+        return None
+
+    normalized = {
+        str(index).lower().replace(" ", "").replace("_", ""): index
+        for index in statement.index
+    }
+
+    for name in possible_names:
+        key = name.lower().replace(" ", "").replace("_", "")
+        if key in normalized:
+            return statement.loc[normalized[key]]
+
+    return None
+
+
+def get_financial_data(symbol):
+    ticker = yf.Ticker(symbol)
 
     income = ticker.income_stmt
     balance = ticker.balance_sheet
 
     if income.empty or balance.empty:
-        raise ValueError("Financial statements unavailable.")
+        raise ValueError("Financial statements are unavailable.")
 
     return income, balance
 
 
-# Calculate profitability
-def calculate_profitability(income, balance, metric):
+def calculate_profitability(symbol, metric):
+    income, balance = get_financial_data(symbol)
+
+    net_income = find_row(income, [
+        "Net Income",
+        "Net Income Common Stockholders",
+        "Net Income Continuous Operations"
+    ])
+
+    revenue = find_row(income, [
+        "Total Revenue",
+        "Operating Revenue"
+    ])
+
+    assets = find_row(balance, [
+        "Total Assets"
+    ])
+
+    equity = find_row(balance, [
+        "Stockholders Equity",
+        "Total Stockholder Equity",
+        "Total Equity Gross Minority Interest"
+    ])
+
+    if net_income is None:
+        raise ValueError("Net income was not found.")
+
+    # Sort dates from oldest to newest
+    income = income.sort_index(axis=1)
+    balance = balance.sort_index(axis=1)
+
+    net_income = net_income.sort_index()
+    dates = income.columns
 
     results = []
 
-    for date in income.columns:
+    for i, date in enumerate(dates):
+        current_income = net_income.get(date)
 
-        if date not in balance.columns:
+        if pd.isna(current_income):
             continue
 
-        # Financial statement values
-        net_income = income.loc["Net Income", date]
-        revenue = income.loc["Total Revenue", date]
+        if metric == "ROS":
+            if revenue is None:
+                continue
 
-        current_assets = balance.loc["Total Assets", date]
+            current_revenue = revenue.get(date)
 
-        # Find prior year's balance sheet
-        dates = list(balance.columns)
-        index = dates.index(date)
+            if pd.isna(current_revenue) or current_revenue == 0:
+                continue
 
-        if index + 1 >= len(dates):
-            continue
+            ratio = current_income / current_revenue * 100
 
-        previous_date = dates[index + 1]
+        elif metric == "ROA":
+            if assets is None:
+                continue
 
-        previous_assets = balance.loc[
-            "Total Assets", previous_date
-        ]
+            current_assets = assets.get(date)
 
-        # Average assets
-        average_assets = (
-            current_assets + previous_assets
-        ) / 2
+            if pd.isna(current_assets) or current_assets == 0:
+                continue
 
-        # Calculate selected metric
-        if metric == "ROA":
+            # Average current and previous period assets when available
+            if date in balance.columns and i > 0:
+                previous_date = dates[i - 1]
+                previous_assets = assets.get(previous_date)
 
-            profitability = (
-                net_income / average_assets
-            ) * 100
+                if pd.notna(previous_assets):
+                    denominator = (current_assets + previous_assets) / 2
+                else:
+                    denominator = current_assets
+            else:
+                denominator = current_assets
+
+            ratio = current_income / denominator * 100
 
         elif metric == "ROE":
+            if equity is None:
+                continue
 
-            current_equity = balance.loc[
-                "Stockholders Equity", date
-            ]
+            current_equity = equity.get(date)
 
-            previous_equity = balance.loc[
-                "Stockholders Equity", previous_date
-            ]
+            if pd.isna(current_equity) or current_equity == 0:
+                continue
 
-            average_equity = (
-                current_equity + previous_equity
-            ) / 2
+            # Average current and previous period equity when available
+            if date in balance.columns and i > 0:
+                previous_date = dates[i - 1]
+                previous_equity = equity.get(previous_date)
 
-            profitability = (
-                net_income / average_equity
-            ) * 100
+                if pd.notna(previous_equity):
+                    denominator = (current_equity + previous_equity) / 2
+                else:
+                    denominator = current_equity
+            else:
+                denominator = current_equity
+
+            ratio = current_income / denominator * 100
 
         else:
+            continue
 
-            profitability = (
-                net_income / revenue
-            ) * 100
+        if np.isfinite(ratio):
+            results.append({
+                "Company": symbol,
+                "Year": pd.to_datetime(date).year,
+                "Profitability (%)": ratio
+            })
 
-        results.append({
-            "Year": date.year,
-            "Profitability": profitability
-        })
+    if not results:
+        raise ValueError(
+            f"Could not calculate {metric}. Required financial data may be missing."
+        )
 
-    return pd.DataFrame(results).sort_values("Year")
+    return pd.DataFrame(results)
 
 
 with tab1:
-
     st.header("Company Profitability Comparison")
 
-    col1, col2 = st.columns(2)
+    st.write("Enter up to five stock ticker symbols.")
+
+    col1, col2, col3 = st.columns(3)
 
     with col1:
-        company1 = st.text_input(
-            "First company ticker", "AAPL"
-        ).strip().upper()
+        company1 = st.text_input("Company 1", "AAPL")
 
     with col2:
-        company2 = st.text_input(
-            "Second company ticker", "MSFT"
-        ).strip().upper()
+        company2 = st.text_input("Company 2", "MSFT")
+
+    with col3:
+        company3 = st.text_input("Company 3", "NVDA")
+
+    col4, col5 = st.columns(2)
+
+    with col4:
+        company4 = st.text_input("Company 4", "AMZN")
+
+    with col5:
+        company5 = st.text_input("Company 5", "GOOGL")
 
     metric = st.selectbox(
         "Select profitability metric",
         ["ROA", "ROE", "ROS"]
     )
 
-    metric_names = {
+    metric_descriptions = {
         "ROA": "Return on Assets",
         "ROE": "Return on Equity",
-        "ROS": "Return on Sales"
+        "ROS": "Return on Sales (Net Profit Margin)"
     }
 
-    if st.button("Compare Companies"):
+    st.caption(f"Selected metric: {metric_descriptions[metric]}")
 
-        try:
+    if st.button("Compare Companies", type="primary"):
 
+        companies = [
+            company1, company2, company3, company4, company5
+        ]
+
+        # Remove blank inputs and duplicate tickers
+        companies = list(dict.fromkeys(
+            symbol.strip().upper()
+            for symbol in companies
+            if symbol.strip()
+        ))
+
+        if not companies:
+            st.warning("Please enter at least one ticker symbol.")
+
+        else:
             all_results = []
+            failed_companies = []
 
-            for symbol in [company1, company2]:
+            with st.spinner("Retrieving financial data..."):
 
-                income, balance = get_financial_data(symbol)
+                for symbol in companies:
+                    try:
+                        company_data = calculate_profitability(
+                            symbol, metric
+                        )
+                        all_results.append(company_data)
 
-                results = calculate_profitability(
-                    income, balance, metric
+                    except Exception as e:
+                        failed_companies.append((symbol, str(e)))
+
+            if all_results:
+                final_data = pd.concat(
+                    all_results, ignore_index=True
                 )
 
-                results["Company"] = symbol
+                st.subheader(
+                    f"{metric} Comparison — {metric_descriptions[metric]}"
+                )
 
-                all_results.append(results)
+                fig = px.line(
+                    final_data,
+                    x="Year",
+                    y="Profitability (%)",
+                    color="Company",
+                    markers=True,
+                    title=f"{metric} Comparison Across Companies"
+                )
 
-            comparison = pd.concat(
-                all_results,
-                ignore_index=True
-            )
+                fig.update_layout(
+                    xaxis_title="Fiscal Year",
+                    yaxis_title="Profitability (%)",
+                    legend_title="Company",
+                    hovermode="x unified"
+                )
 
-            st.subheader(
-                f"{metric} - {metric_names[metric]}"
-            )
+                st.plotly_chart(fig, use_container_width=True)
 
-            # Comparison chart
-            fig = px.line(
-                comparison,
-                x="Year",
-                y="Profitability",
-                color="Company",
-                markers=True,
-                title=f"{metric} Comparison Over Time"
-            )
+                st.subheader("Profitability Data")
+                pivot_data = final_data.pivot(
+                    index="Year",
+                    columns="Company",
+                    values="Profitability (%)"
+                )
 
-            fig.update_layout(
-                yaxis_title="Profitability (%)",
-                xaxis_title="Fiscal Year"
-            )
+                st.dataframe(
+                    pivot_data.round(2),
+                    use_container_width=True
+                )
 
-            st.plotly_chart(
-                fig,
-                use_container_width=True
-            )
+                st.caption(
+                    "Financial statement data is based on available "
+                    "annual reporting periods from Yahoo Finance. "
+                    "Some companies may have different fiscal year-ends."
+                )
 
-            # Financial comparison table
-            st.subheader("Historical Profitability")
+            if failed_companies:
+                st.subheader("Companies with Missing Data")
 
-            pivot = comparison.pivot(
-                index="Year",
-                columns="Company",
-                values="Profitability"
-            )
-
-            st.dataframe(
-                pivot.style.format("{:.2f}%"),
-                use_container_width=True
-            )
-
-        except Exception as e:
-
-            st.error(f"Unable to compare companies: {e}")
+                for symbol, error in failed_companies:
+                    st.warning(f"{symbol}: {error}")
 
 
 with tab2:
-
     st.header("App Source Code")
-
     st.write(
-        "This application uses Python, Streamlit, "
-        "Yahoo Finance, pandas, and Plotly."
+        "This application uses Python, Streamlit, Yahoo Finance, "
+        "Pandas, NumPy, and Plotly."
+    )
+    st.write(
+        "The main calculations retrieve financial statements, "
+        "calculate the selected profitability ratio, and plot "
+        "the results for the selected companies."
     )
 
 
 with tab3:
-
     st.header("Code Sources & Attribution")
 
     st.markdown("""
-    - Streamlit: https://docs.streamlit.io/
-    - Yahoo Finance: https://finance.yahoo.com/
-    - yfinance: https://github.com/ranaroussi/yfinance
-    - pandas: https://pandas.pydata.org/
-    - Plotly: https://plotly.com/python/
+    - **Streamlit:** Application interface
+    - **Yahoo Finance / yfinance:** Company financial statements
+    - **Pandas:** Financial data organization
+    - **NumPy:** Numerical calculations
+    - **Plotly:** Interactive profitability charts
     """)
 
 
 with tab4:
-
     st.header("Theory & Help")
 
     st.subheader("Return on Assets (ROA)")
-    st.write("Net Income / Average Total Assets × 100")
+    st.write(
+        "ROA measures how efficiently a company uses its assets "
+        "to generate net income."
+    )
+    st.latex(r"ROA = \\frac{Net\\ Income}{Average\\ Total\\ Assets} \\times 100")
 
     st.subheader("Return on Equity (ROE)")
     st.write(
-        "Net Income / Average Stockholders' Equity × 100"
+        "ROE measures how effectively a company generates profit "
+        "from shareholders' equity."
     )
+    st.latex(r"ROE = \\frac{Net\\ Income}{Average\\ Shareholders'\\ Equity} \\times 100")
 
     st.subheader("Return on Sales (ROS)")
-    st.write("Net Income / Total Revenue × 100")
-
     st.write(
-        "Enter company stock tickers and select a "
-        "profitability measure to compare performance."
+        "ROS, as calculated in this app, measures the percentage "
+        "of revenue that remains as net income."
+    )
+    st.latex(r"ROS = \\frac{Net\\ Income}{Total\\ Revenue} \\times 100")
+
+    st.info(
+        "Enter stock ticker symbols such as AAPL, MSFT, NVDA, "
+        "AMZN, or GOOGL. The app uses annual financial statements, "
+        "which update as companies report their results."
     )
