@@ -324,7 +324,17 @@ with tab2:
 
 with tab3:
     st.header("Code Sources & Attribution")
-
+    st.markdown(
+        "This application was built by combining open-source Python libraries, "
+        "standard finance formulas, and AI-assisted layout assistance."
+    )
+    st.subheader("1. AI Assistance")
+    st.markdown(
+        """
+        * **LLM Code Generation (ChatGPT):** Used to help make simulation code.
+        """
+    )
+    
     st.markdown("""
     - **Streamlit:** Application interface
     - **Yahoo Finance / yfinance:** Company financial statements
