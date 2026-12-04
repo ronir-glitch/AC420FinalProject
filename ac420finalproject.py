@@ -335,14 +335,14 @@ with tab3:
         """
     )
    st.subheader("2. Open-Source Libraries & Documentation")
-    st.markdown(
+   st.markdown(
         """
-    - **Streamlit:** Application interface
-    - **Yahoo Finance / yfinance:** Company financial statements
-    - **Pandas:** Financial data organization
-    - **NumPy:** Numerical calculations
-    - **Plotly:** Interactive profitability charts
-    """)
+        - **Streamlit:** Application interface
+        - **Yahoo Finance / yfinance:** Company financial statements
+        - **Pandas:** Financial data organization
+        - **NumPy:** Numerical calculations
+        - **Plotly:** Interactive profitability charts
+        """
     )
        
     st.subheader("3. Mathematical & Financial References")
