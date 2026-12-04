@@ -343,6 +343,8 @@ with tab3:
     - **NumPy:** Numerical calculations
     - **Plotly:** Interactive profitability charts
     """)
+    )
+       
     st.subheader("3. Mathematical & Financial References")
         st.markdown(
         """
