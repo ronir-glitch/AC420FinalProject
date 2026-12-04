@@ -334,15 +334,21 @@ with tab3:
         * **LLM Code Generation (ChatGPT):** Used to help make simulation code.
         """
     )
-    
-    st.markdown("""
+   st.subheader("2. Open-Source Libraries & Documentation")
+    st.markdown(
+        """
     - **Streamlit:** Application interface
     - **Yahoo Finance / yfinance:** Company financial statements
     - **Pandas:** Financial data organization
     - **NumPy:** Numerical calculations
     - **Plotly:** Interactive profitability charts
     """)
-
+    st.subheader("3. Mathematical & Financial References")
+        st.markdown(
+        """
+        * **Only used ROE, ROA, and ROS formulas to compute the profitabilities in this app.
+        """
+    )
 
 with tab4:
     st.header("Theory & Help")
