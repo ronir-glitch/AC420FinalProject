@@ -297,15 +297,29 @@ with tab1:
 
 with tab2:
     st.header("App Source Code")
-    st.write(
-        "This application uses Python, Streamlit, Yahoo Finance, "
-        "Pandas, NumPy, and Plotly."
+    st.markdown(
+        "🔗 **GitHub Repository:** "
+        "[https://github.com/ronir-glitch/AC420FinalProject](https://github.com/ronir-glitch/AC420FinalProject) "
     )
-    st.write(
-        "The main calculations retrieve financial statements, "
-        "calculate the selected profitability ratio, and plot "
-        "the results for the selected companies."
+    st.info(
+        "EX. 1: Below is the Python code powering this app (copied from Github Repository)."
     )
+    example_code = '''        import streamlit as st
+        import pandas as pd
+        import numpy as np
+        import yfinance as yf
+        import plotly.express as px'''
+    st.code(example_code, language="python", line_numbers=True)
+    st.info(
+        "EX. 2: Below is the Python code powering this app, read dynamically from Github Repository."
+    )
+    try:
+        with open(__file__, "r", encoding="utf-8") as f:
+            source_code = f.read()
+        st.code(source_code, language="python", line_numbers=True)
+    except Exception as e:
+        st.error(f"Could not read source file automatically: {e}")
+
 
 
 with tab3:
